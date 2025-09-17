@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cycle 1 — Programmatic SVG (from scratch, v3)</title>
+  <style>
+    html,body{margin:0;background:#fff}
+    .wrap{min-height:100vh; display:flex; align-items:center; justify-content:center}
+    #host{outline:1px solid #eee}
+    #status{position:fixed;left:8px;bottom:8px;font:12px/1.2 system-ui;color:#555}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div id="host"></div>
+</div>
+<div id="status">init…</div>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  const status = document.getElementById('status');
+  try {
+    // בדיקת ריצה: לצייר ריבוע אדום קטן – אם את לא רואה אותו, JS לא רץ בכלל
+    const test = document.createElement('div');
+    test.style.cssText = "position:fixed;right:8px;bottom:8px;width:18px;height:18px;background:#e33;border-radius:3px;";
+    document.body.appendChild(test);
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const XLINK_NS = "http://www.w3.org/1999/xlink";
+    const host = document.getElementById('host');
+
+    // יצירת svg עם מאפייני תצוגה בטוחים
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '-8 -6.8 16 13.6');
+    svg.setAttribute('width', 1400);
+    svg.setAttribute('height', 1000);
+    svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+    host.appendChild(svg);
+
+    // ======= ציור מאפס (אליפסות, טקסטים, נקודות, חיצים) =======
+    // סיגנונות בסיסיים:
+    const ELLIPSE_STYLE = {fill:'none', stroke:'#111', 'stroke-width':0.22};
+    const PT_R = 0.10;
+    function el(name, attrs={}, ns=SVG_NS){
+      const e = document.createElementNS(ns, name);
+      for(const k in attrs) e.setAttribute(k, attrs[k]);
+      return e;
+    }
+    function setStyle(e, obj){ for(const k in obj) e.setAttribute(k, obj[k]); }
+
+    // שתי אליפסות
+    const up = el('ellipse',{cx:0, cy:3.2, rx:7.0, ry:2.2}); setStyle(up, ELLIPSE_STYLE); svg.appendChild(up);
+    const dn = el('ellipse',{cx:0, cy:-3.2, rx:7.0, ry:2.2}); setStyle(dn, ELLIPSE_STYLE); svg.appendChild(dn);
+
+    // כותרות W, U וטקסט L:U→W (מיקומים כפי שביקשת – שמורים כמו בקובץ)
+    function label(x,y,txt,size=0.72,bold=false){
+      const t = el('text',{x,y});
+      t.textContent = txt;
+      t.setAttribute('font-family','DejaVu Sans, Arial, sans-serif');
+      t.setAttribute('font-size', size+'px'); // px עובד טוב בקואורדינטות viewBox
+      t.setAttribute('fill','#000');
+      if(bold) t.setAttribute('font-weight','700');
+      t.setAttribute('paint-order','stroke');
+      t.setAttribute('stroke','#fff');
+      t.setAttribute('stroke-width','0.08');
+      return t;
+    }
+    svg.appendChild(label(-6.6,  6.0, 'W', 12, true));
+    svg.appendChild(label(-6.6, -0.6, 'U', 12, true));
+    svg.appendChild(label(-6.1,  0.2, 'L: U → W', 9, false));
+
+    // צבעים
+    const BLUE   = '#2aa1d6';
+    const PURPLE = '#7b2cbf';
+    const CYAN   = '#19a1a7';
+
+    // חצים (markers)
+    function marker(id, color){
+      const m = el('marker',{
+        id, viewBox:'0 0 10 10', refX:10, refY:5, markerWidth:10, markerHeight:10, orient:'auto-start-reverse'
+      });
+      const p = el('path',{d:'M0,0 L10,5 L0,10Z', fill:color});
+      m.appendChild(p);
+      return m;
+    }
+    const defs = el('defs');
+    defs.appendChild(marker('arrowBlue', BLUE));
+    defs.appendChild(marker('arrowPurple', PURPLE));
+    defs.appendChild(marker('arrowCyan', CYAN));
+    svg.appendChild(defs);
+
+    // נקודות תחתונות u1, u2, u1+u2
+    const u1  = el('circle',{cx:-4.90, cy:-4.60, r:PT_R, fill:'#111'}); svg.appendChild(u1);
+    const u2  = el('circle',{cx:-3.10, cy:-3.80, r:PT_R, fill:'#111'}); svg.appendChild(u2);
+    const us  = el('circle',{cx: 2.90, cy:-4.40, r:PT_R, fill:'#111'}); svg.appendChild(us);
+
+    // חצים תחתונים (כחולים)
+    function line(x1,y1,x2,y2,color,th=0.24, markerId=null){
+      const ln = el('line',{x1,y1,x2,y2, stroke:color, 'stroke-width':th, fill:'none'});
+      if(markerId) ln.setAttribute('marker-end',`url(#${markerId})`);
+      return ln;
+    }
+    svg.appendChild(line(-4.90,-4.60, -3.10,-3.80, BLUE, 0.24, 'arrowBlue'));
+    svg.appendChild(line(-3.10,-3.80,  2.90,-4.40, BLUE, 0.24, 'arrowBlue'));
+    svg.appendChild(label(-3.40, -4.40, '+', 9));
+
+    // מיפוי אנכי (PURPLE ו-CYAN)
+    svg.appendChild(line(-4.90,-4.42, -4.90, 4.12, PURPLE, 0.24, 'arrowPurple'));
+    svg.appendChild(line(-3.10,-3.62, -3.10, 4.70, PURPLE, 0.24, 'arrowPurple'));
+    svg.appendChild(line( 2.90,-4.22,  3.00, 4.68, CYAN,   0.24, 'arrowCyan'));
+
+    // נקודות עליונות
+    const Lu1 = el('circle',{cx:-4.90, cy: 4.30, r:PT_R, fill:'#111'}); svg.appendChild(Lu1);
+    const Lu2 = el('circle',{cx:-3.10, cy: 4.90, r:PT_R, fill:'#111'}); svg.appendChild(Lu2);
+    const Ls  = el('circle',{cx: 3.00, cy: 4.90, r:PT_R, fill:'#111'}); svg.appendChild(Ls);
+
+    // חיבור עליון (PURPLE) + סימן +
+    svg.appendChild(line(-4.88,4.30, 2.94,4.90, PURPLE, 0.24, 'arrowPurple'));
+    svg.appendChild(line(-3.10,4.90, 3.00,4.90, PURPLE, 0.24, 'arrowPurple'));
+    svg.appendChild(label(-3.05, 5.18, '+', 9));
+
+    // שקילות בצד ימין למעלה
+    const r1 = label(3.25, 5.08, 'L(u₁)+L(u₂)', 9); r1.setAttribute('fill', PURPLE); svg.appendChild(r1);
+    svg.appendChild(label(3.10, 4.85, '∥', 11));
+    const r2 = label(3.25, 4.62, 'L(u₁+u₂)', 9);  r2.setAttribute('fill', CYAN);   svg.appendChild(r2);
+
+    // משוואה בתחתית (עם MathJax אפשר, אבל כאן טקסט רגיל כדי לוודא תצוגה)
+    const eq = label(0, -5.4, 'L(u₁+u₂)=L(u₁)+L(u₂)', 12, true);
+    eq.setAttribute('text-anchor','middle');
+    svg.appendChild(eq);
+
+    status.textContent = 'OK: rendered.';
+    console.log('built from scratch v3');
+  } catch(err){
+    console.error(err);
+    status.textContent = 'Error: '+ err.message;
+    const pre = document.createElement('pre');
+    pre.textContent = (err.stack || String(err));
+    pre.style.cssText = 'position:fixed;left:8px;top:8px;right:8px;max-height:40vh;overflow:auto;background:#fff3f3;border:1px solid #f2b; padding:8px; font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;';
+    document.body.appendChild(pre);
+  }
+});
+</script>
+</body>
+</html>
